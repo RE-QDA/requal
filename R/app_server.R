@@ -9,13 +9,17 @@ app_server <- function(input, output, session) {
   glob <- reactiveValues()
 
   # check_credentials returns a function to authenticate users
-  auth <- shinymanager::secure_server(
-    check_credentials = shinymanager::check_credentials(
-      db = golem::get_golem_options(which = "credentials_path"),
-      passphrase = golem::get_golem_options(which = "credentials_pass")
-    ),
-    timeout = 60
-  )
+  if (golem::get_golem_options(which = "mode") == "local") {
+    auth <- NULL
+  } else {
+    auth <- shinymanager::secure_server(
+      check_credentials = shinymanager::check_credentials(
+        db = golem::get_golem_options(which = "credentials_path"),
+        passphrase = golem::get_golem_options(which = "credentials_pass")
+      ),
+      timeout = 60
+    )
+  }
 
   observeEvent(auth, {
     glob$user$user_login <- auth$user
