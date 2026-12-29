@@ -1,3 +1,5 @@
+utils::globalVariables(c("end"))
+
 #' document_code UI Function
 #'
 #' @description A shiny Module.
@@ -258,7 +260,8 @@ mod_document_code_server <- function(id, glob) {
         glob$pool,
         glob$active_project,
         user = glob$user
-      )
+      ) %>%
+        dplyr::arrange(tolower(code_name))
 
       code_labels <- purrr::pmap(
         list(

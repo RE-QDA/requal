@@ -555,12 +555,13 @@ add_codes_record <- function(pool, project_id, codes_df, user_id) {
     append = TRUE,
     row.names = FALSE
   )
+  written_code_id <- NULL
   if (res) {
     written_code_id <- dplyr::tbl(pool, "codes") %>%
       dplyr::filter(
-        .data$code_name == !!codes_df$code_name,
-        .data$project_id == !!as.integer(project_id),
-        .data$user_id == !!user_id
+        .data$code_name == local(codes_df$code_name),
+        .data$project_id == local(codes_df$project_id),
+        .data$user_id == local(codes_df$user_id)
       ) %>%
       dplyr::pull(code_id)
 
@@ -577,6 +578,7 @@ add_codes_record <- function(pool, project_id, codes_df, user_id) {
   } else {
     warning("code not added")
   }
+  return(written_code_id)
 }
 
 add_quickcode_record <- function(pool, project_id, codes_df, user_id) {

@@ -30,12 +30,13 @@ mod_project_ui <- function(id) {
               label = "Delete project",
               icon = "trash",
               inputId = ns("project_delete_menu")
+            ),
+            mod_rql_button_ui(
+              ns("project_export_tool"),
+              label = "Export project",
+              icon = "file-export",
+              inputId = ns("project_export_menu")
             )
-            #mod_rql_button_ui(ns("project_import_tool"),
-            #  label = "Import project",
-            #  icon = "file-import",
-            #  inputId = ns("project_import_menu")
-            #)
           ),
           fluidRow(
             class = "module_content",
@@ -168,6 +169,41 @@ mod_project_server <- function(id, glob) {
       )
       showNotification("Changes to project were saved.")
     })
+
+    # Project export UI ----
+
+    mod_rql_button_server(
+      id = "project_export_tool",
+      custom_title = "Export project",
+      custom_tagList = tagList(
+        downloadButton(ns("project_export"), "Export")
+      ),
+      glob,
+      permission = "project_owner"
+    )
+
+    output$project_export <- downloadHandler(
+      filename = function() {
+        project_name <- names(glob$active_project)
+        paste0(project_name, ".qdpx")
+      },
+      content = function(file) {
+        tryCatch(
+          {
+            # passing a whole glob is a bit too intense?
+            project_xml <- export_project_xml(glob)
+            export_project_qdpx(project_xml, file)
+          },
+          error = function(e) {
+            showNotification(
+              paste("Error exporting project:", e$message),
+              type = "error",
+              duration = NULL
+            )
+          }
+        )
+      }
+    )
 
     # Project delete UI ----
     mod_rql_button_server(

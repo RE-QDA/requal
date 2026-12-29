@@ -166,11 +166,7 @@ mod_codebook_server <- function(id, glob) {
         #---Import codebook UI --------------
         mod_rql_button_server(
           id = "code_import_ui",
-          custom_title = with_help(
-            "Import codebook",
-            help_item = "codebook_csv_import",
-            visible = TRUE
-          ),
+          custom_title = "Import codebook",
           custom_tagList = mod_codebook_import_ui(ns("codebook_import_1")),
           glob,
           permission = "codebook_modify"
@@ -180,7 +176,25 @@ mod_codebook_server <- function(id, glob) {
         mod_rql_button_server(
           id = "code_export_ui",
           custom_title = "Export codebook",
-          custom_tagList = downloadButton(ns("export_codebook"), label = "CSV"),
+          custom_tagList = tagList(
+            selectInput(
+              ns("file_type"),
+              "Select export format",
+              choices = c("REFI-QDA" = "refi-qda", "CSV" = "csv"),
+              selected = "refi-qda"
+            ),
+            tags$hr(),
+            conditionalPanel(
+              condition = "input.file_type == 'csv'",
+              ns = ns,
+              downloadButton(ns("export_codebook"), label = "CSV")
+            ),
+            conditionalPanel(
+              condition = "input.file_type == 'refi-qda'",
+              ns = ns,
+              downloadButton(ns("export_codebook_qdc"), label = "QDC")
+            )
+          ),
           glob,
           permission = TRUE
         )
@@ -190,7 +204,9 @@ mod_codebook_server <- function(id, glob) {
           glob$pool,
           glob$active_project,
           glob$user
-        )
+        ) %>%
+          dplyr::arrange(tolower(code_name))
+
         output$codes_ui <- renderUI({
           render_codes(
             active_project = glob$active_project,
@@ -328,6 +344,7 @@ mod_codebook_server <- function(id, glob) {
       req(input$code_to_del)
 
       # delete edges - must precede deleting of codes
+      # but we should check if cascading delete od edges is possible
       edge <- list()
       edge$code_id <- input$code_to_del
       delete_category_code_record(
@@ -338,6 +355,7 @@ mod_codebook_server <- function(id, glob) {
       )
 
       # if a code gets deleted, the corresponding segments should be deleted too
+      # but we should check if cascading delete od edges is possible
       delete_codes_segment_db(
         pool = glob$pool,
         active_project = glob$active_project,
@@ -371,7 +389,8 @@ mod_codebook_server <- function(id, glob) {
 
     #---Import codebook-----------------------------------------------------
     mod_codebook_import_server("codebook_import_1", glob = glob)
-
+    #---Export codebook-----------------------------------------------------
+    # CSV export
     output$export_codebook <- downloadHandler(
       filename = function() {
         paste0(
@@ -381,11 +400,50 @@ mod_codebook_server <- function(id, glob) {
         )
       },
       content = function(file) {
-        codebook <- get_codebook_export_table(glob)
-        utils::write.csv(codebook, file, fileEncoding = "UTF-8")
+        tryCatch(
+          {
+            codebook <- export_codebook_csv(glob)
+            utils::write.csv(codebook, file, fileEncoding = "UTF-8")
+          },
+          error = function(e) {
+            showNotification(
+              paste("Error exporting codebook:", e$message),
+              type = "error",
+              duration = NULL
+            )
+          }
+        )
+      }
+    )
+    # QDC export
+    output$export_codebook_qdc <- downloadHandler(
+      filename = function() {
+        "requal_codebook.qdc"
+      },
+      content = function(file) {
+        tryCatch(
+          {
+            # passing a whole glob is a bit too intense?
+            codebook_xml <- export_codebook_xml(glob)
+            xml2::write_xml(
+              codebook_xml,
+              file,
+              encoding = "utf-8",
+              declaration = TRUE
+            )
+          },
+          error = function(e) {
+            showNotification(
+              paste("Error exporting codebook:", e$message),
+              type = "error",
+              duration = NULL
+            )
+          }
+        )
       }
     )
 
+    #---Toggle codes visibility-----------------------------------------------------
     observeEvent(input$toggle_all_codes, {
       if (input$toggle_all_codes %% 2 == 1) {
         expand_codes(session = session)

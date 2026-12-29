@@ -93,7 +93,8 @@ render_categories <- function(id, pool, active_project, user) {
       id = id,
       pool,
       project_id = active_project
-    )
+    ) %>%
+      dplyr::arrange(tolower(category_name))
 
     if (!is.null(user) && user$data$codebook_other_view == 0) {
       project_categories <- project_categories %>%
@@ -123,32 +124,51 @@ render_categories <- function(id, pool, active_project, user) {
 }
 
 # Read categories--------------------------------------------------------
-read_db_categories <- function(pool, active_project, user) {
+read_db_categories <- function(pool, active_project, user, modify = TRUE) {
   category_id <- category_description <- category_name <- NULL
-  active_project <- unname(active_project)
+  active_project <- as.integer(unname(active_project))
 
   project_categories_df <- dplyr::tbl(pool, "categories") %>%
-    dplyr::filter(
-      .data$project_id == active_project
-    ) %>%
+    dplyr::filter(.data$project_id == active_project) %>%
     dplyr::select(
       category_id,
       category_name,
+      category_description,
       user_id
     ) %>%
     dplyr::collect()
 
   if (
-    !is.null(user) &&
+    modify &&
+      !is.null(user) &&
       !is.null(user$data) &&
       user$data$codebook_other_modify == 0
   ) {
     project_categories_df <- project_categories_df %>%
-      dplyr::filter(user_id == !!user$user_id)
+      dplyr::filter(user_id == !!user$user_id) %>%
+      dplyr::collect()
+  } else if (
+    !modify &&
+      !is.null(user) &&
+      !is.null(user$data) &&
+      user$data$codebook_other_view == 0
+  ) {
+    project_categories_df <- project_categories_df %>%
+      dplyr::filter(user_id == !!user$user_id) %>%
+      dplyr::collect()
   }
 
-  project_categories <- project_categories_df$category_id
-  names(project_categories) <- project_categories_df$category_name
+  # Ensure result is always a data frame
+  if (inherits(project_categories_df, "tbl")) {
+    project_categories_df <- dplyr::collect(project_categories_df)
+  }
+
+  return(project_categories_df)
+}
+
+create_categories_list <- function(categories_df) {
+  project_categories <- categories_df$category_id
+  names(project_categories) <- categories_df$category_name
 
   return(project_categories)
 }
@@ -207,7 +227,9 @@ delete_category_UI <- function(ns, pool, active_project, user) {
     pool,
     active_project = active_project,
     user = user
-  )
+  ) %>%
+    dplyr::arrange(tolower(category_name)) %>%
+    create_categories_list()
   tags$div(
     selectizeInput(
       ns("categories_to_del"),
@@ -254,13 +276,14 @@ add_category_record <- function(pool, project_id, user_id, categories_df) {
     append = TRUE,
     row.names = FALSE
   )
-
+  written_category_id <- NULL
   if (res) {
     written_category_id <- dplyr::tbl(pool, "categories") %>%
       dplyr::filter(
         .data$category_name == !!categories_df$category_name
       ) %>%
       dplyr::pull(.data$category_id)
+    written_category_id <- max(written_category_id)
     log_add_category_record(
       pool,
       project_id,
@@ -271,6 +294,7 @@ add_category_record <- function(pool, project_id, user_id, categories_df) {
   } else {
     warning("category not added")
   }
+  return(written_category_id)
 }
 
 # add code to category -----

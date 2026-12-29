@@ -1,6 +1,6 @@
 Package: requal
 Title: Shiny Application for Computer-Assisted Qualitative Data Analysis
-Version: 1.2.4.9009
+Version: 1.2.4.9011
 Authors@R:
     c(
      person(given = "Radim",
@@ -61,7 +61,9 @@ Imports:
     tibble,
     tidyr,
     tidyselect,
-    viridisLite
+    viridisLite,
+    xml2,
+    uuid
 Encoding: UTF-8
 LazyData: true
 Suggests:
@@ -80,4 +82,3 @@ Language: en-US
 URL: https://github.com/RE-QDA/requal
 BugReports: https://github.com/RE-QDA/requal/issues
 Config/roxygen2/version: 8.0.0
-RoxygenNote: 7.3.2
